@@ -10,7 +10,10 @@ export XDG_CONFIG_HOME="$T/.config"   # never write into the real ~/.config
 # Safety: refuse to run if any tool path still points outside the throwaway HOME
 case "$XDG_CONFIG_HOME" in "$T"/*) ;; *) echo "unsafe test env" >&2; exit 1 ;; esac
 pass=0; failn=0
-t() { if eval "$2" >/dev/null 2>&1; then echo "  ✓ $1"; pass=$((pass+1)); else echo "  ✗ $1"; failn=$((failn+1)); fi; }
+t() {  # t NAME COMMAND: on failure, show the last lines the command printed (so CI logs say why)
+  if eval "$2" >"$T/t.out" 2>&1; then echo "  ✓ $1"; pass=$((pass+1))
+  else echo "  ✗ $1"; failn=$((failn+1)); tail -n 12 "$T/t.out" 2>/dev/null | sed 's/^/      | /'; fi
+}
 
 # Fake AI CLIs: read the prompt from stdin, answer with a canned summary.
 mkdir -p "$T/bin"
@@ -499,7 +502,11 @@ t "doctor: both vaults"        "bash '$H/doctor.sh' | grep -q \"vault 'work'\""
 t "--default switches default" "bash '$ROOT/install.sh' --yes --default work >/dev/null 2>&1 && grep -qx 'DEFAULT_VAULT=\"work\"' '$H/mindpalace.conf'"
 
 echo "update (offline, fake releases)"
-furl() { case "$1" in /*) printf 'file://%s' "$1" ;; *) printf 'file:///%s' "$1" ;; esac; }
+furl() {  # file:// URL; on Windows the native curl needs the drive form (file:///C:/...), not /tmp/...
+  local p="$1"
+  command -v cygpath >/dev/null && p=$(cygpath -m "$p")
+  case "$p" in /*) printf 'file://%s' "$p" ;; *) printf 'file:///%s' "$p" ;; esac
+}
 fake_release() {  # fake_release VERSION: builds $T/rel/vVERSION/mindpalace.zip(+.sha256) from the current tree, like the release workflow
   local ver="$1" d="$T/rel/v$1" src="$T/relsrc-$1"
   rm -rf "$src"; mkdir -p "$d" "$src"
