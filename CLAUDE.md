@@ -13,7 +13,7 @@ The shippable, agent-installable, tool-neutral version of the second-brain syste
 - The maintainer and MindPalace as a whole never run `git push`; a test checks it.
 
 ## Layout
-- `install.sh` / `install.ps1` / `uninstall.sh` / `doctor.sh`: lifecycle; everything installs to `~/.mindpalace/`
+- `install.sh` / `install.ps1` / `uninstall.sh` / `doctor.sh` / `update.sh`: lifecycle (`update.sh` downloads the latest release, verifies its sha256 and runs the new `install.sh --yes`); everything installs to `~/.mindpalace/`
 - `core/`: tool-neutral logic: `common.sh` (helpers, retries, PID locks, portable date/stat via perl), `memory.sh`, `guard-rules.sh`, `summarize.sh`, `recover.sh` (session-start recovery), `sessions.sh` + `session-digest.sh` (cut-off session detection), `maintain.sh` + `lessons.sh` + `prompts/maintain.md` (optional maintainer). Never put tool-specific code here. Multiple vaults: always call `mp_resolve <cwd>` before using `$VAULT`/`$PROJECTS`.
 - `adapters/<tool>/`: `install.sh` (adapter_label/cli/plan/install/uninstall/doctor) for every tool; full tools also have `adapter.sh` (mp_agent_messages, mp_agent_llm, session helpers) and `hooks/`. Rules-only tools are one `mp_rules_only` line.
 - `lib/install-lib.sh`: helpers shared by the installer, doctor, uninstaller and adapters

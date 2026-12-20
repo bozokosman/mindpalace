@@ -9,6 +9,7 @@
 #          --default NAME  --name YOUR_NAME  --lang LANGUAGE  --no-rules  --no-git  --no-maintainer
 # Windows: run from Git Bash, or use install.ps1 (it finds Git Bash for you).
 # Safe to run again: nothing is duplicated, an existing vault or config is never overwritten.
+# Update: bash ~/.mindpalace/update.sh (downloads the latest release, then runs this with --yes).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     --no-rules) RULES=0 ;;
     --no-git) usegit=0 ;;
     --no-maintainer) maintain=off ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -208,7 +209,7 @@ say "3/6 Installing to $MP_HOME"
 mkdir -p "$MP_HOME/state"
 rm -rf "$MP_HOME/core" "$MP_HOME/adapters" "$MP_HOME/lib"
 cp -R "$SRC/core" "$SRC/adapters" "$SRC/lib" "$MP_HOME/"
-cp "$SRC/VERSION" "$SRC/doctor.sh" "$SRC/uninstall.sh" "$MP_HOME/"
+cp "$SRC/VERSION" "$SRC/doctor.sh" "$SRC/uninstall.sh" "$SRC/update.sh" "$MP_HOME/"
 chmod 0755 "$MP_HOME"/*.sh "$MP_HOME"/core/*.sh; chmod 0755 "$MP_HOME"/adapters/*/hooks/*.sh 2>/dev/null || true
 [ -f "$MP_HOME/state/.installed" ] || touch "$MP_HOME/state/.installed"
 if [ -n "$installed" ]; then ok "updated ($installed → $VERSION)"; else ok "files copied (v$VERSION)"; fi

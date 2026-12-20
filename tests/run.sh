@@ -407,7 +407,7 @@ t "codex warning keeps the codex footnote"  "printf '{\"cwd\":\"%s\",\"session_i
 t "digest: normalized, short"               "d=\$(bash '$H/core/session-digest.sh' claude '$FX/claude.jsonl' 50); grep -q '^USER: ' <<<\"\$d\" && [ \${#d} -le 4100 ]"
 printf '{"type":"user","message":{"content":"my key is sk-abcdefghijklmnopqrstuvwxyz123456 ok"},"timestamp":"2026-01-01T00:00:00Z"}\n' >"$T/tr-secret.jsonl"
 t "digest scrubs secrets"                   "d=\$(bash '$H/core/session-digest.sh' claude '$T/tr-secret.jsonl'); grep -q SECRET <<<\"\$d\" && ! grep -q abcdefghijklmnop <<<\"\$d\""
-t "no Python anywhere in the package"       "! grep -rIlE 'python3? |\.py\b' '$ROOT/core' '$ROOT/adapters' '$ROOT/lib' '$ROOT/install.sh' '$ROOT/doctor.sh'"
+t "no Python anywhere in the package"       "! grep -rIlE 'python3? |\.py\b' '$ROOT/core' '$ROOT/adapters' '$ROOT/lib' '$ROOT/install.sh' '$ROOT/doctor.sh' '$ROOT/update.sh'"
 # startup time with open-session bookkeeping
 rec claude-x1 "$T/elsewhere/b" "$T/tr-dead.jsonl" "$LIVEPID" "$LIVEST"
 t0=$(hr); ss "$T/elsewhere/b" timing "$T/none.jsonl" >/dev/null; t1=$(hr)
@@ -461,8 +461,8 @@ t "every action is version-pinned"            "! grep -hE 'uses: ' '$ROOT'/.gith
 t "issue and PR templates exist"              "[ -f '$ROOT/.github/PULL_REQUEST_TEMPLATE.md' ] && [ -f '$ROOT/.github/ISSUE_TEMPLATE/bug_report.md' ]"
 t "LICENSE is MIT, README says so"            "head -1 '$ROOT/LICENSE' | grep -q 'MIT License' && grep -q 'Copyright (c) 2026 Osman Bozok' '$ROOT/LICENSE' && ! grep -qi 'all rights reserved' '$ROOT/README.md'"
 t "gitattributes: sh/md LF, ps1 CRLF"         "grep -q '^\*.sh text eol=lf' '$ROOT/.gitattributes' && grep -q '^\*.md text eol=lf' '$ROOT/.gitattributes' && grep -q '^\*.ps1 text eol=crlf' '$ROOT/.gitattributes'"
-t "no bash 4+ features in scripts"            "! grep -rnE 'declare -A|\\\$\{[A-Za-z_]+(,,|\^\^)\}|^[^#]*\b(mapfile|readarray)\b' '$ROOT/core' '$ROOT/lib' '$ROOT/adapters' '$ROOT/install.sh' '$ROOT/doctor.sh' '$ROOT/uninstall.sh' '$ROOT/scripts'"
-t "no GNU-only date/stat/readlink/sed -i"     "! grep -rnE 'date -d|stat -c|readlink -f|sed -i [^.]|/proc/' '$ROOT/core' '$ROOT/lib' '$ROOT/adapters' '$ROOT/install.sh' '$ROOT/doctor.sh' '$ROOT/uninstall.sh' '$ROOT/scripts'"
+t "no bash 4+ features in scripts"            "! grep -rnE 'declare -A|\\\$\{[A-Za-z_]+(,,|\^\^)\}|^[^#]*\b(mapfile|readarray)\b' '$ROOT/core' '$ROOT/lib' '$ROOT/adapters' '$ROOT/install.sh' '$ROOT/doctor.sh' '$ROOT/uninstall.sh' '$ROOT/update.sh' '$ROOT/scripts'"
+t "no GNU-only date/stat/readlink/sed -i"     "! grep -rnE 'date -d|stat -c|readlink -f|sed -i [^.]|/proc/' '$ROOT/core' '$ROOT/lib' '$ROOT/adapters' '$ROOT/install.sh' '$ROOT/doctor.sh' '$ROOT/uninstall.sh' '$ROOT/update.sh' '$ROOT/scripts'"
 t "every shell script passes bash -n"         "for f in \$(cd '$ROOT' && git ls-files '*.sh' 2>/dev/null || find . -name '*.sh'); do bash -n '$ROOT/'\$f || exit 1; done"
 if command -v shellcheck >/dev/null; then t "shellcheck (errors only)" "shellcheck -S error -x \$(cd '$ROOT' && git ls-files '*.sh' 2>/dev/null)"; else echo "  - skipped: shellcheck not installed"; fi
 t "no personal data in the repo"              "[ -z \"\$(grep -rIniE 'podgorica|vigrad|/home/[a-z]|@proton|@gmail|osman' --exclude-dir=.git --exclude=run.sh '$ROOT' | grep -v -e bozokosman -e 'Osman Bozok')\" ]"
@@ -497,6 +497,52 @@ t "work session → work journal" "grep -q '\[api\]' '$W/journal/'\$(date +%F).m
 t "guard: private of 2nd vault" "jq -n --arg c 'cat $W/private/x' '{tool_input:{command:\$c}}' | bash '$H/adapters/claude/hooks/guard.sh' | jq -e '.hookSpecificOutput.permissionDecisionReason | test(\"vault .work.\")'"
 t "doctor: both vaults"        "bash '$H/doctor.sh' | grep -q \"vault 'work'\""
 t "--default switches default" "bash '$ROOT/install.sh' --yes --default work >/dev/null 2>&1 && grep -qx 'DEFAULT_VAULT=\"work\"' '$H/mindpalace.conf'"
+
+echo "update (offline, fake releases)"
+furl() { case "$1" in /*) printf 'file://%s' "$1" ;; *) printf 'file:///%s' "$1" ;; esac; }
+fake_release() {  # fake_release VERSION: builds $T/rel/vVERSION/mindpalace.zip(+.sha256) from the current tree, like the release workflow
+  local ver="$1" d="$T/rel/v$1" src="$T/relsrc-$1"
+  rm -rf "$src"; mkdir -p "$d" "$src"
+  ( cd "$ROOT" && tar -cf - --exclude=.git . ) | ( cd "$src" && tar -xf - )
+  printf '%s\n' "$ver" > "$src/VERSION"
+  ( cd "$src" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm r \
+      && git archive --format=zip --prefix="mindpalace-$ver/" -o "$d/mindpalace.zip" HEAD ) 2>/dev/null
+  ( cd "$d" && { sha256sum mindpalace.zip 2>/dev/null || shasum -a 256 mindpalace.zip; } > mindpalace.zip.sha256 )
+}
+latest_json() { mkdir -p "$T/api"; printf '{"url":"x","tag_name":"%s","name":"x","draft":false}\n' "$1" > "$T/api/latest.json"; }
+upd() { mkdir -p "$T/tmpd"; TMPDIR="$T/tmpd" MP_HOME="$H" MP_UPDATE_API_URL="$(furl "$T/api/latest.json")" MP_UPDATE_BASE_URL="$(furl "$T/rel")" bash "$H/update.sh" "$@"; }
+t "install.sh puts update.sh in ~/.mindpalace"  "[ -x '$H/update.sh' ] && bash -n '$H/update.sh'"
+INST=$(cat "$H/VERSION")
+latest_json "v$INST"
+t "update: up to date says so, exit 0"        "upd 2>&1 | grep -q 'already up to date'"
+t "update --check: up to date, exit 0"        "upd --check >/dev/null"
+fake_release 9.9.9
+latest_json v9.9.9
+t "update --check reports, installs nothing"  "out=\$(upd --check 2>&1) && grep -q \"v$INST → v9.9.9\" <<<\"\$out\" && [ \"\$(cat '$H/VERSION')\" = '$INST' ]"
+t "update without --yes and no terminal refuses" "! upd </dev/null >/dev/null 2>&1 && [ \"\$(cat '$H/VERSION')\" = '$INST' ]"
+cp "$T/rel/v9.9.9/mindpalace.zip.sha256" "$T/sha.good"
+printf '%s  mindpalace.zip\n' 0000000000000000000000000000000000000000000000000000000000000000 > "$T/rel/v9.9.9/mindpalace.zip.sha256"
+cp "$H/mindpalace.conf" "$T/conf.before"
+t "checksum mismatch aborts, install unchanged" "out=\$(upd --yes 2>&1); [ \$? != 0 ] && grep -q 'checksum mismatch' <<<\"\$out\" && [ \"\$(cat '$H/VERSION')\" = '$INST' ] && cmp -s '$H/mindpalace.conf' '$T/conf.before'"
+printf 'not a hash\n' > "$T/rel/v9.9.9/mindpalace.zip.sha256"
+t "garbled checksum file aborts"              "! upd --yes >/dev/null 2>&1 && [ \"\$(cat '$H/VERSION')\" = '$INST' ]"
+cp "$T/sha.good" "$T/rel/v9.9.9/mindpalace.zip.sha256"
+t "missing release files abort cleanly"       "latest_json v9.9.8; ! upd --yes >/dev/null 2>&1 && [ \"\$(cat '$H/VERSION')\" = '$INST' ]"
+latest_json v9.9.9
+t "update from a newer release succeeds"      "upd --yes 2>&1 | tee '$T/upd.out' | grep -q 'MindPalace is now v9.9.9' && [ \"\$(cat '$H/VERSION')\" = 9.9.9 ]"
+t "update ran the installer and doctor"       "grep -q 'updated ($INST → 9.9.9)' '$T/upd.out' && grep -q 'Healthy' '$T/upd.out'"
+t "update keeps config, vaults and notes"     "grep -qx 'VAULTS=\"work brain\"' '$H/mindpalace.conf' && grep -qx 'DEFAULT_VAULT=\"work\"' '$H/mindpalace.conf' && [ -f '$V/journal/time.csv' ] && [ -f '$W/AGENTS.md' ]"
+t "update leaves no temp dir behind"          "[ -z \"\$(ls -A '$T/tmpd')\" ]"
+t "update again: now up to date"              "upd 2>&1 | grep -q 'already up to date'"
+latest_json v0.1.0
+t "downgrade refused, exit 0, nothing changed" "out=\$(upd --yes 2>&1) && grep -q 'never downgrades' <<<\"\$out\" && [ \"\$(cat '$H/VERSION')\" = 9.9.9 ]"
+printf '{"message":"Not Found"}\n' > "$T/api/latest.json"
+t "API without a release: clear error"        "out=\$(upd 2>&1); [ \$? != 0 ] && grep -q 'plain X.Y.Z tag' <<<\"\$out\""
+rm -f "$T/api/latest.json"
+t "API unreachable: clear error, no change"   "out=\$(upd 2>&1); [ \$? != 0 ] && grep -q 'could not ask GitHub' <<<\"\$out\" && [ \"\$(cat '$H/VERSION')\" = 9.9.9 ]"
+t "update rejects unknown options"            "! upd --nope >/dev/null 2>&1"
+t "update refuses when not installed"         "! MP_HOME='$T/nothing' bash '$ROOT/update.sh' --check >/dev/null 2>&1"
+cp "$ROOT/VERSION" "$H/VERSION"   # back to the tree's version for the later checks
 
 echo "uninstall"
 bash "$H/uninstall.sh" --yes >/dev/null

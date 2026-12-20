@@ -66,7 +66,7 @@ Exit 0: continue. Exit 1 with a missing required tool: the ✋ rule of step 1 ap
 
 ## 4. Existing installation
 
-If `~/.mindpalace/VERSION` exists, this is an **update**. Tell the user the installed and the new version (`cat VERSION`). The installer refreshes the program files and keeps the config, the vaults and every note. Vaults you pass that already exist are left alone. Then continue; the plan in step 6 will say "update".
+If `~/.mindpalace/VERSION` exists, this is an **update**. Tell the user the installed and the new version (`cat VERSION`). The installer refreshes the program files and keeps the config, the vaults and every note. Vaults you pass that already exist are left alone. If `~/.mindpalace/update.sh` exists, ask the user whether to update, then run `bash ~/.mindpalace/update.sh --check` and show the result, and after their yes `bash ~/.mindpalace/update.sh --yes`: it downloads the latest release, verifies its checksum and runs the installer for you (then skip steps 5 to 7; step 8 still applies). If it does not exist (installed before 1.3) or fails, use the old way below: download the new version and run `install.sh --yes` again. Then continue; the plan in step 6 will say "update".
 
 ## 5. Ask the user (one message) ✋
 

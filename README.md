@@ -159,7 +159,11 @@ Everything lives in `~/.mindpalace/mindpalace.conf` (see `mindpalace.conf.exampl
 
 ## Update and uninstall
 
-- **Update:** pull or download the new version and run `./install.sh` again, or ask your assistant to follow `AGENT_INSTALL.md`. Program files are refreshed; config, vaults and notes are kept.
+- **Update (one command):** `bash ~/.mindpalace/update.sh`. It asks GitHub for the latest release, shows `installed → latest`, asks once, downloads the release zip, verifies its sha256 checksum (nothing is installed if it does not match), and runs the installer in update mode. Program files are refreshed; config, vaults and notes are kept. It never downgrades.
+  - `bash ~/.mindpalace/update.sh --check`: only report the installed and the latest version, change nothing.
+  - `bash ~/.mindpalace/update.sh --yes`: no question (for scripts and assistants).
+  - Needs `curl` and `perl` (unzip is optional). Windows: run it from Git Bash; `install.ps1` is only a launcher for the first install.
+  - Versions before 1.3 have no `update.sh`: update once the old way (pull or download the new version and run `./install.sh` again, or ask your assistant to follow `AGENT_INSTALL.md`); after that the one command works.
 - **Uninstall:** `bash ~/.mindpalace/uninstall.sh`. It removes hooks and rules blocks (each config file backed up first) and moves `~/.mindpalace` aside. **Your vaults are never touched.**
 
 ## FAQ

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **One-command update:** `bash ~/.mindpalace/update.sh` (installed by `install.sh`) asks the GitHub API for the latest release, shows installed and latest, asks (or `--yes`), downloads `mindpalace.zip` and its sha256 file, verifies the checksum (fails closed if it cannot), unzips (unzip, or perl when unzip is missing, e.g. Git Bash) and runs the release's `install.sh --yes`, which keeps config, vaults and notes. `--check` only reports; it never downgrades; tests can point it at a local folder with `MP_UPDATE_API_URL` and `MP_UPDATE_BASE_URL` (`file://` works). Versions before this one still need one manual update to get the script
 - **Session start race:** the SessionStart hooks (Claude, Codex, Gemini) now wait up to `SESSION_WAIT_SEC` (default 40) for the previous session's summary and maintainer (live PID locks, stale ones ignored, own session excluded) before reading memory, and print a one-line "memory may be out of date" warning on timeout; SessionStart hook timeouts raised to 60 s (re-run the installer to update); summary/maintainer jobs take their lock before the end hook returns
 - **Tests on Windows:** the token-file doctor check expects the "permission bits not checked" message there, and the session-start speed limit is 5 s instead of 1 s (slow process spawn in Git Bash)
 
